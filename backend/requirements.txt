@@ -10,3 +10,8 @@ resemblyzer
 pyannote.audio
 sqlalchemy
 numpy
+arabic-reshaper
+python-bidi
+ollama
+chromadb
+sentence-transformers

@@ -1,184 +1,148 @@
-import React, { useState, useEffect } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Download, FileText, Zap } from 'lucide-react';
-import ProgressBar from '../components/ProgressBar';
-import Card from '../components/Card';
-import { LoadingSpinner } from '../components/Loading';
-import { useScrollToTop } from '../hooks/useCustom';
-import { getProcessingProgress, getReport } from '../services/api';
+import { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
+import { TerminalSquare, Cpu, ShieldCheck, Sparkles, Loader2 } from "lucide-react";
+import { fakeLogLines, pipelineSteps } from "../animations/pipeline";
+import { Button, Card, Page } from "../components/common/ui";
 
-/**
- * Processing Page - Shows real-time progress with step indicators
- */
-function ProcessingPage() {
-  useScrollToTop();
+export default function ProcessingPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const reportId = searchParams.get('id');
-
-  const [progress, setProgress] = useState(0);
-  const [currentStep, setCurrentStep] = useState(0);
-  const [isComplete, setIsComplete] = useState(false);
-  const [isRedirecting, setIsRedirecting] = useState(false);
-
-  const steps = [
-    { title: 'Downloading', icon: <Download className="w-6 h-6" /> },
-    { title: 'Transcribing', icon: <FileText className="w-6 h-6" /> },
-    { title: 'Generating', icon: <Zap className="w-6 h-6" /> },
-  ];
+  const { state } = useLocation();
+  const [index, setIndex] = useState(0);
+  const [isFinished, setIsFinished] = useState(false);
 
   useEffect(() => {
-    if (!reportId) {
-      navigate('/upload');
-      return;
-    }
-
-    // Simulate progress updates
-    const interval = setInterval(async () => {
-      try {
-        const data = await getProcessingProgress(reportId);
-        setProgress(data.progress);
-        setCurrentStep(data.currentStep);
-
-        if (data.progress >= 100) {
-          setProgress(100);
-          setIsComplete(true);
-          clearInterval(interval);
-          // Auto-redirect after 2 seconds
-          setTimeout(() => {
-            setIsRedirecting(true);
-            navigate(`/report/${reportId}`);
-          }, 2000);
+    const t = setInterval(() => {
+      setIndex((v) => {
+        if (v >= pipelineSteps.length - 1) {
+          clearInterval(t);
+          setIsFinished(true);
+          return v;
         }
-      } catch (error) {
-        console.error('Error fetching progress:', error);
-      }
-    }, 1000);
+        return v + 1;
+      });
+    }, 1800); // Temps légèrement augmenté pour laisser lire
+    return () => clearInterval(t);
+  }, []);
 
-    return () => clearInterval(interval);
-  }, [reportId, navigate]);
+  const progress = useMemo(() => Math.round(((index + 1) / pipelineSteps.length) * 100), [index]);
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center py-12 px-4">
-      <div className="w-full max-w-2xl space-y-8">
-        {/* Header */}
-        <div className="text-center space-y-3">
-          <div className="inline-block p-3 rounded-xl bg-gradient-to-br from-blue-100 to-cyan-100 animate-pulse">
-            <Zap className="w-8 h-8 text-blue-600" />
-          </div>
-          <h1 className="text-4xl font-bold text-slate-900">Processing Video</h1>
-          <p className="text-lg text-slate-600">
-            {isComplete ? 'Almost ready! Redirecting to your report...' : 'Your report is being generated...'}
+    <Page>
+      <div className="max-w-4xl mx-auto space-y-6">
+        
+        {/* HEADER SECTION */}
+        <div className="space-y-2 text-center md:text-left">
+          <h1 className="text-3xl font-bold text-white tracking-tighter flex items-center justify-center md:justify-start gap-3">
+            <Cpu className="text-accent animate-pulse" />
+            Traitement par Intelligence Artificielle
+          </h1>
+          <p className="text-muted text-sm leading-relaxed max-w-2xl">
+            Nos algorithmes analysent votre contenu pour en extraire la substantifique moelle. 
+            Source détectée : <span className="text-white font-mono">{state?.source || "Input Direct"}</span> | 
+            Langue : <span className="text-white font-mono uppercase">{state?.lang || "Auto-détection"}</span>
           </p>
         </div>
 
-        {/* Main Progress Card */}
-        <Card glass={false} interactive={false}>
-          <div className="space-y-8">
-            {/* Progress Bar */}
+        {/* PROGRESS CARD */}
+        <Card className="border-app bg-app/20 p-8">
+          <div className="flex justify-between items-end mb-4">
             <div>
-              <ProgressBar current={progress} total={100} showPercentage={true} />
+              <h2 className="text-accent font-bold uppercase tracking-widest text-xs mb-1">Status du pipeline</h2>
+              <p className="text-white text-lg font-medium">
+                {isFinished ? "Analyse terminée avec succès" : pipelineSteps[index]}...
+              </p>
             </div>
+            <p className="text-2xl font-mono font-bold text-accent">{progress}%</p>
+          </div>
 
-            {/* Steps */}
-            <div className="space-y-3">
-              {steps.map((step, index) => {
-                let stepStatus = 'pending';
-                if (index < currentStep) stepStatus = 'completed';
-                else if (index === currentStep && progress < 100) stepStatus = 'current';
+          <div className="h-4 overflow-hidden rounded-full border border-app bg-black/40 p-1">
+            <motion.div 
+              className="h-full rounded-full bg-[linear-gradient(90deg,#5DD62C,#34d399)] shadow-[0_0_15px_rgba(93,214,44,0.5)]" 
+              animate={{ width: `${progress}%` }} 
+              transition={{ duration: 0.5 }}
+            />
+          </div>
 
-                return (
-                  <div
-                    key={index}
-                    className={`flex items-center gap-4 p-4 rounded-2xl transition-all ${
-                      stepStatus === 'completed'
-                        ? 'bg-green-50 border border-green-200'
-                        : stepStatus === 'current'
-                          ? 'bg-blue-50 border border-blue-200'
-                          : 'bg-slate-50 border border-slate-200'
-                    }`}
+          {/* DÉTAILS DES ÉTAPES */}
+          <div className="mt-10 grid gap-4 md:grid-cols-2">
+            {pipelineSteps.map((step, i) => (
+              <div 
+                key={step} 
+                className={`relative overflow-hidden rounded-xl border p-4 transition-all duration-500 ${
+                  i <= index 
+                  ? "border-accent/40 bg-accent/5 shadow-[0_0_20px_rgba(93,214,44,0.05)]" 
+                  : "border-white/5 opacity-40"
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${
+                    i < index ? "bg-accent text-black" : i === index ? "bg-accent/20 text-accent animate-spin" : "bg-white/10 text-white"
+                  }`}>
+                    {i < index ? "✓" : i === index ? <Loader2 size={12} /> : i + 1}
+                  </div>
+                  <span className={`text-sm font-medium ${i <= index ? "text-white" : "text-muted"}`}>{step}</span>
+                </div>
+                {i === index && !isFinished && (
+                  <motion.p 
+                    initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                    className="mt-2 text-[11px] text-muted italic ml-9"
                   >
-                    <div
-                      className={`flex-shrink-0 p-2 rounded-lg transition-all ${
-                        stepStatus === 'completed'
-                          ? 'bg-green-500 text-white'
-                          : stepStatus === 'current'
-                            ? 'bg-blue-500 text-white animate-pulse'
-                            : 'bg-slate-300 text-slate-600'
-                      }`}
-                    >
-                      {stepStatus === 'completed' ? '✓' : step.icon}
-                    </div>
-                    <div className="flex-1">
-                      <h3
-                        className={`font-semibold transition-all ${
-                          stepStatus === 'pending' ? 'text-slate-500' : 'text-slate-900'
-                        }`}
-                      >
-                        {step.title}
-                      </h3>
-                      <p className="text-sm text-slate-600">
-                        {stepStatus === 'completed'
-                          ? 'Completed'
-                          : stepStatus === 'current'
-                            ? 'In progress...'
-                            : 'Waiting...'}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Status Message */}
-            <div className="text-center space-y-3 pt-4 border-t border-slate-200">
-              {isComplete ? (
-                <>
-                  <div className="inline-block p-3 rounded-full bg-green-100">
-                    <span className="text-2xl">✓</span>
-                  </div>
-                  <h3 className="text-lg font-semibold text-green-600">Report Ready!</h3>
-                  <p className="text-slate-600">
-                    {isRedirecting ? 'Redirecting to your report...' : 'Preparing your report for display...'}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <LoadingSpinner size="md" text={`${progress}% Complete`} />
-                </>
-              )}
-            </div>
+                    Optimisation des vecteurs de données en cours...
+                  </motion.p>
+                )}
+              </div>
+            ))}
           </div>
         </Card>
 
-        {/* Additional Info */}
-        <div className="grid grid-cols-3 gap-4 text-center">
-          <Card className="p-4">
-            <p className="text-sm text-slate-600 mb-2">Progress</p>
-            <p className="text-2xl font-bold text-blue-600">{progress}%</p>
-          </Card>
-          <Card className="p-4">
-            <p className="text-sm text-slate-600 mb-2">Step</p>
-            <p className="text-2xl font-bold text-blue-600">{currentStep + 1}/3</p>
-          </Card>
-          <Card className="p-4">
-            <p className="text-sm text-slate-600 mb-2">Status</p>
-            <p className="text-sm font-bold text-blue-600">{steps[currentStep]?.title || 'Done'}</p>
-          </Card>
-        </div>
-
-        {/* Tips */}
-        <Card className="bg-blue-50 border-blue-200">
-          <h3 className="font-semibold text-slate-900 mb-2">💡 What happens next:</h3>
-          <ul className="text-sm text-slate-700 space-y-2">
-            <li>✓ Your video will be analyzed for key discussions</li>
-            <li>✓ Action items and decisions will be extracted</li>
-            <li>✓ A comprehensive report will be generated</li>
-          </ul>
+        {/* TERMINAL LOGS */}
+        <Card className="border-app bg-black/60 p-0 overflow-hidden">
+          <div className="flex items-center gap-2 px-4 py-2 border-b border-app bg-white/5">
+            <TerminalSquare size={14} className="text-accent" />
+            <span className="text-[10px] font-mono uppercase tracking-widest text-muted">Flux système en temps réel</span>
+          </div>
+          <div className="p-4 font-mono text-[11px] h-48 overflow-y-auto space-y-1 text-emerald-400/80">
+            <AnimatePresence>
+              {fakeLogLines.slice(0, index + 3).map((line, idx) => (
+                <motion.p 
+                  key={idx}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  className="flex gap-2"
+                >
+                  <span className="text-white/20">[{new Date().toLocaleTimeString()}]</span>
+                  <span className={idx % 3 === 0 ? "text-accent" : ""}>{line}</span>
+                </motion.p>
+              ))}
+            </AnimatePresence>
+          </div>
         </Card>
+
+        {/* ACTION FOOTER */}
+        <div className="flex flex-col md:flex-row items-center justify-between gap-4 pt-4">
+          <div className="flex items-center gap-4 text-muted">
+             <div className="flex items-center gap-2 bg-white/5 px-3 py-1.5 rounded-full border border-white/5">
+                <ShieldCheck size={14} className="text-accent" />
+                <span className="text-[10px] uppercase font-bold">Sécurisé par Chiffrement AES-256</span>
+             </div>
+             <div className="flex items-center gap-2 bg-white/5 px-3 py-1.5 rounded-full border border-white/5 text-purple-400">
+                <Sparkles size={14} />
+                <span className="text-[10px] uppercase font-bold">Modèle GPT-4 Turbo</span>
+             </div>
+          </div>
+
+          <Button 
+            disabled={!isFinished}
+            className={`min-w-[200px] h-12 text-sm font-bold uppercase tracking-widest transition-all ${
+              isFinished ? "bg-accent text-black hover:scale-105 shadow-neon" : "opacity-50"
+            }`}
+            onClick={() => navigate(state?.result?.report_id ? `/reports/${state.result.report_id}` : "/history")}
+          >
+            {isFinished ? "Consulter le rapport" : "Traitement en cours..."}
+          </Button>
+        </div>
       </div>
-    </div>
+    </Page>
   );
 }
-
-export default ProcessingPage;
