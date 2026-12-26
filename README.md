@@ -244,3 +244,5 @@ python main.py --test-db
 - **Base de données & synchronisation** : SQLite limite la concurrence en écriture ; la suppression d'un rapport ne purge pas encore les vecteurs ChromaDB ni les PDF sur disque.
 - **Embeddings & PDF arabe** : `all-MiniLM-L6-v2` est optimisé pour l'anglais (préférer un modèle multilingue pour FR/AR) et l'export PDF arabe cherche les polices sous `C:/Windows/Fonts/` (embarquer une police `.ttf` dédiée pour Linux/Docker).
 - **Paramètres** : `SettingsPage.jsx` sauvegarde dans `localStorage` et n'est pas encore reliée aux endpoints `GET/PUT /settings`.
+
+
